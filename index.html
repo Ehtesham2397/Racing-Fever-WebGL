@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Traffic Moto Highway Rider</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0c14; font-family: "Segoe UI", Arial, sans-serif; }
+    #unity-canvas { display: block; width: 100%; height: 100%; background: #0b0c14; outline: none; }
+    #loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; overflow: hidden;
+      background: linear-gradient(180deg, #0b0c14 0%, #231536 45%, #ff6a2b 68%, #14151c 68.2%, #0b0c14 100%); transition: opacity .6s; }
+    #loader.done { opacity: 0; pointer-events: none; }
+    h1 { margin: 0 16px; font-size: clamp(26px, 6vw, 58px); font-style: italic; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; text-align: center;
+      background: linear-gradient(90deg, #fff 20%, #ffb12b 50%, #fff 80%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: shine 2.2s linear infinite; }
+    #scene { position: relative; width: min(560px, 86vw); height: 170px; margin-top: 18px; }
+    #bike { position: absolute; left: 50%; bottom: 14px; width: 240px; margin-left: -120px; animation: bounce .28s ease-in-out infinite alternate; }
+    .wheel { transform-box: fill-box; transform-origin: center; animation: spin .45s linear infinite; }
+    #road { position: absolute; left: 0; right: 0; bottom: 4px; height: 6px;
+      background: repeating-linear-gradient(90deg, #fff 0 42px, transparent 42px 80px); animation: road .3s linear infinite; }
+    .streak { position: absolute; height: 3px; width: 90px; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.8)); animation: streak .8s linear infinite; opacity: 0; }
+    #track { width: min(520px, 80vw); height: 16px; margin-top: 30px; padding: 3px; border-radius: 20px; background: rgba(255,255,255,.12); box-shadow: 0 0 0 1px rgba(255,255,255,.2) inset; }
+    #fill { width: 0; height: 100%; border-radius: 20px; transition: width .25s ease-out; box-shadow: 0 0 16px #ff8a2b;
+      background: repeating-linear-gradient(45deg, #ff3d2e 0 12px, #ffb12b 12px 24px); background-size: 34px 34px; animation: stripes .6s linear infinite; }
+    #status { margin-top: 14px; font-size: 15px; letter-spacing: 4px; }
+    #hint { margin-top: 22px; padding: 0 16px; font-size: 13px; text-align: center; color: #b9bccb; }
+    kbd { display: inline-block; min-width: 18px; padding: 2px 6px; border: 1px solid #6b6f85; border-bottom-width: 3px; border-radius: 5px; color: #fff; font: inherit; }
+    @keyframes shine { to { background-position: -200% center; } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes bounce { to { transform: translateY(-3px); } }
+    @keyframes road { to { background-position: -80px 0; } }
+    @keyframes stripes { to { background-position: 34px 0; } }
+    @keyframes streak { 0% { transform: translateX(160px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateX(-200px); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { #loader * { animation-duration: 4s !important; } }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="0"></canvas>
+
+  <div id="loader">
+    <h1>Traffic Moto Highway Rider</h1>
+    <div id="scene">
+      <span class="streak" style="top:40px;left:18%"></span>
+      <span class="streak" style="top:84px;left:6%;animation-delay:.3s"></span>
+      <span class="streak" style="top:118px;left:22%;animation-delay:.55s"></span>
+      <svg id="bike" viewBox="0 0 240 140" aria-hidden="true">
+        <g fill="none" stroke="#fff" stroke-width="7">
+          <g class="wheel"><circle cx="52" cy="104" r="30"/><path d="M52 74v60M22 104h60" stroke-width="3"/></g>
+          <g class="wheel"><circle cx="190" cy="104" r="30"/><path d="M190 74v60M160 104h60" stroke-width="3"/></g>
+          <path d="M52 104l42-6 26-30M190 104l-26-52h22" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <path d="M60 74l34-8 20-14h46l20 22-30 28H96L84 78z" fill="#ff3d2e"/>
+        <path d="M98 66L116 30l34 6 20 22-10 5-20-14-16 22 22 18-8 22-11-3 5-17-32-18z" fill="#ffb12b"/>
+        <circle cx="146" cy="20" r="16" fill="#ffb12b"/><path d="M148 14h14l-2 10h-14z" fill="#14151c"/>
+      </svg>
+      <div id="road"></div>
+    </div>
+    <div id="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+    <div id="status">LOADING 0%</div>
+    <div id="hint"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / Arrow keys to ride &nbsp;•&nbsp; <kbd>Space</kbd> brake</div>
+  </div>
+
+  <script>
+    var canvas = document.getElementById("unity-canvas");
+    var loader = document.getElementById("loader");
+    var fill = document.getElementById("fill");
+    var track = document.getElementById("track");
+    var statusText = document.getElementById("status");
+
+    var buildUrl = "Build";
+    var config = {
+      arguments: [],
+      dataUrl: buildUrl + "/Racing-Fever-WebGL.data.gz",
+      frameworkUrl: buildUrl + "/Racing-Fever-WebGL.framework.js.gz",
+      codeUrl: buildUrl + "/Racing-Fever-WebGL.wasm.gz",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Apex Theory Game",
+      productName: "Traffic Moto Highway Rider",
+      productVersion: "1.0.1"
+    };
+
+    // Keyboard input goes to the canvas, so keep it focused.
+    canvas.addEventListener("pointerdown", function () { canvas.focus(); });
+
+    function showProgress(progress) {
+      var percent = Math.round(progress * 100);
+      fill.style.width = percent + "%";
+      track.setAttribute("aria-valuenow", percent);
+      statusText.textContent = percent < 100 ? "LOADING " + percent + "%" : "STARTING ENGINE...";
+    }
+
+    var script = document.createElement("script");
+    script.src = buildUrl + "/Racing-Fever-WebGL.loader.js";
+    script.onload = function () {
+      createUnityInstance(canvas, config, showProgress).then(function () {
+        loader.classList.add("done");
+        setTimeout(function () { loader.remove(); }, 700);
+        canvas.focus();
+      }).catch(function (message) {
+        statusText.textContent = "LOADING FAILED";
+        alert(message);
+      });
+    };
+    script.onerror = function () { statusText.textContent = "LOADING FAILED"; };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
